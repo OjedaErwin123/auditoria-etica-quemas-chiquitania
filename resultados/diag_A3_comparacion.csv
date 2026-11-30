@@ -1,0 +1,4 @@
+grupo,n,frp_mediana,viirs_scan_mediana,frac_noche
+sin pasada MODIS pareada,10566,8.02,0.48,0.4340336929774749
+"pareado, sin MODIS cerca",2306,7.32,0.45,0.4787510841283608
+observable (analizado),33615,7.85,0.43,0.38453071545441025

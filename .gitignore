@@ -1,0 +1,8 @@
+# Datos crudos (se descargan con descargar_firms.py)
+datos/
+# Salidas locales (los resultados de referencia están en resultados/)
+salidas/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+informe/fuente/node_modules/
