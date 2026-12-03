@@ -10,15 +10,24 @@ Modelo generador (la "verdad" que el pipeline debe recuperar):
 con β1 > 0 (los fuegos chicos se ven peor) y β2 > 0 (el borde de franja ve peor).
 Además: parte de los eventos cae FUERA de la franja MODIS (no observables).
 
-Uso:  python generar_sinteticos.py  → escribe datos/sinteticos/*.csv
+Uso:  python generar_sinteticos.py [--semilla 7] [--salida datos/sinteticos]  → escribe *.csv y gránulos
 """
 import numpy as np
 import pandas as pd
 
+import json
+
 import config as C
+from src.geometria_orbital import (distancia_transversal, modelo_pixel, punto_destino,
+                                   rumbo_traza, theta_desde_distancia)
 
 B0, B1, B2 = -1.2, 1.4, 0.55
-SEMILLA = 7
+import argparse
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--semilla", type=int, default=7)
+_ap.add_argument("--salida", default=str(C.RAIZ / "datos" / "sinteticos"))
+_args = _ap.parse_args()
+SEMILLA = _args.semilla
 R = C.R_TIERRA_KM
 rng = np.random.default_rng(SEMILLA)
 
@@ -42,7 +51,25 @@ def sigmoide(z):
     return 1 / (1 + np.exp(-z))
 
 
-filas_v, filas_m, verdad = [], [], []
+def geometria_modis_orbital(lat_t, lon_t, alpha, lat, lon):
+    """Scan/track MODIS en (lat, lon) según el modelo orbital (NaN fuera de franja)."""
+    d = distancia_transversal(lat_t, lon_t, alpha, lat, lon)
+    sM, tM = modelo_pixel(theta_desde_distancia(d), 705.0, 1.0)
+    return float(sM), float(tM), float(d)
+
+
+def huella_granulo(lat_t, lon_t, alpha, medio_largo=1015.0, medio_ancho=1165.0):
+    """Polígono (lon, lat) de un gránulo centrado en la traza."""
+    pts = []
+    for s_al, s_cr in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        la, lo = punto_destino(lat_t, lon_t, alpha if s_al > 0 else alpha + np.pi, medio_largo)
+        la, lo = punto_destino(la, lo, alpha + s_cr * np.pi / 2, medio_ancho)
+        pts.append([float(lo), float(la)])
+    pts.append(pts[0])
+    return pts
+
+
+filas_v, filas_m, verdad, granulos = [], [], [], []
 dias = pd.date_range(C.FECHA_INICIO, C.FECHA_FIN, freq="D")
 for dia in dias:
     # estacionalidad: pico a fines de agosto
@@ -52,10 +79,19 @@ for dia in dias:
         n_fuegos = rng.poisson(lam if dn == "D" else lam * 0.3)
         if n_fuegos == 0:
             continue
-        t_aqua = dia + pd.Timedelta(hours=hora) + pd.Timedelta(minutes=rng.normal(0, 5))
+        t_aqua = (dia + pd.Timedelta(hours=hora) + pd.Timedelta(minutes=rng.normal(0, 5))).floor("min")
         t_snpp = t_aqua + pd.Timedelta(minutes=rng.uniform(-25, 25))
         nadir_m = rng.uniform(-1400, 1400)  # km E-O desde el centro de la zona
         nadir_v = rng.uniform(-1400, 1400)
+        # Traza de Aqua: punto de paso y rumbo según el modelo orbital
+        lat_t, lon_t = lat_c, lon_c + nadir_m / km_por_grado_lon
+        alpha = float(rumbo_traza(lat_t, dn == "D"))
+        if abs(nadir_m) < 1165 + 300:       # el gránulo intersecta la zona
+            granulos.append(dict(granulo=f"MYD14.SINT.{t_aqua:%Y%j.%H%M}", version="sint",
+                                 inicio=f"{t_aqua:%Y-%m-%dT%H:%M:%S}Z",
+                                 fin=f"{t_aqua + pd.Timedelta(minutes=5):%Y-%m-%dT%H:%M:%S}Z",
+                                 daynight="Day" if dn == "D" else "Night",
+                                 poligonos=[huella_granulo(lat_t, lon_t, alpha)]))
 
         for _ in range(n_fuegos):
             lat0 = rng.uniform(C.BBOX["lat_min"] + .05, C.BBOX["lat_max"] - .05)
@@ -80,9 +116,8 @@ for dia in dias:
                                     version="2.0SP", bright_ti5=295.0, frp=round(f, 2),
                                     daynight=dn, type=0))
 
-            dm = x_km - nadir_m
-            observable = abs(dm) <= 1165
-            sM, tM = geometria_modis(dm)
+            sM, tM, dm = geometria_modis_orbital(lat_t, lon_t, alpha, lat0, lon0)
+            observable = abs(dm) <= 1165 and abs(nadir_m) < 1165 + 300
             frp_ev = frp_px.sum()
             p_det = sigmoide(B0 + B1 * np.log10(frp_ev) - B2 * (sM - 1)) if observable else 0.0
             detectado = rng.random() < p_det
@@ -100,10 +135,10 @@ for dia in dias:
         # falsos positivos de MODIS (sin fuego VIIRS)
         for _ in range(rng.poisson(1)):
             lo = rng.uniform(C.BBOX["lon_min"], C.BBOX["lon_max"])
-            dm = (lo - lon_c) * km_por_grado_lon - nadir_m
-            if abs(dm) <= 1165:
-                sM, tM = geometria_modis(dm)
-                filas_m.append(dict(latitude=rng.uniform(C.BBOX["lat_min"], C.BBOX["lat_max"]),
+            la = rng.uniform(C.BBOX["lat_min"], C.BBOX["lat_max"])
+            sM, tM, dm = geometria_modis_orbital(lat_t, lon_t, alpha, la, lo)
+            if abs(dm) <= 1165 and abs(nadir_m) < 1165 + 300:
+                filas_m.append(dict(latitude=la,
                                     longitude=lo, brightness=310.0, scan=round(sM, 1),
                                     track=round(tM, 1), acq_datetime=t_aqua,
                                     satellite="Aqua", instrument="MODIS", confidence=20,
@@ -123,9 +158,12 @@ def a_firms(filas):
     return df.drop(columns="acq_datetime")
 
 
-salida = C.RAIZ / "datos" / "sinteticos"
+from pathlib import Path
+salida = Path(_args.salida)
 salida.mkdir(parents=True, exist_ok=True)
 a_firms(filas_m).to_csv(salida / "modis_sintetico.csv", index=False)
 a_firms(filas_v).to_csv(salida / "viirs_sintetico.csv", index=False)
 pd.DataFrame(verdad).to_csv(salida / "verdad_sintetica.csv", index=False)
-print(f"MODIS: {len(filas_m)} filas | VIIRS: {len(filas_v)} píxeles | fuegos: {len(verdad)}")
+consulta = dict(short_name="MYD14", bbox=C.BBOX, inicio=C.FECHA_INICIO, fin=C.FECHA_FIN)
+(salida / "MYD14_granulos_sintetico.json").write_text(json.dumps({"consulta": consulta, "granulos": granulos}))
+print(f"Gránulos: {len(granulos)} | MODIS: {len(filas_m)} filas | VIIRS: {len(filas_v)} píxeles | fuegos: {len(verdad)}")

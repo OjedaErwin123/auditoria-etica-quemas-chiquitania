@@ -46,7 +46,7 @@ print("\n2) SINCRONÍA DE PASADAS")
 dt = pares.loc[pares["pasada_m"].notna(), "dt_min"]
 print(f"   Pasadas pareadas: |Δt| mediana = {dt.abs().median():.1f} min ; p95 = {dt.abs().quantile(.95):.1f} min")
 
-print("\n3) SUPUESTO A3 — pasadas VIIRS sin pasada MODIS a ≤ "
+print("\n3) [criterio anterior, solo referencia: la observabilidad vigente se calcula en ejecutar_cobertura.py]\n   SUPUESTO A3 — pasadas VIIRS sin pasada MODIS a ≤ "
       f"{p.dt_max_min:.0f} min")
 sin_par = pares["pasada_m"].isna()
 ev_sin = ev["pasada"].isin(pares.loc[sin_par, "pasada_v"])

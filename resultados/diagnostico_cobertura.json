@@ -1,0 +1,14 @@
+{
+  "pasadas_viirs": 302,
+  "orbitas_aqua": 276,
+  "pares": 214,
+  "eventos": 46487,
+  "observables": 33700,
+  "detectados_fuera_de_cobertura": 0,
+  "modis_en_orbitas": 20881,
+  "modis_dentro_de_huella": 20881,
+  "geom_scan_error_mediano_km": 0.025100472160262566,
+  "geom_scan_sesgo_km": 0.004053357110077149,
+  "geom_track_error_mediano_km": 0.021736924776893263,
+  "frac_modis_en_orbitas": 0.8939166916391968
+}

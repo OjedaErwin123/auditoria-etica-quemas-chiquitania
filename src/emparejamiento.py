@@ -107,3 +107,142 @@ def emparejar(viirs_px, eventos, modis, pares, p, lat0, lon0):
     # Un evento detectado es observable por definición
     ev["observable"] = ev["observable"] | ev["detectado"]
     return ev, modis
+
+
+# =====================================================================
+# Versión 2 (grupo A de la revisión): cobertura real + geometría orbital
+# =====================================================================
+from src import cobertura as COB
+from src.geometria_orbital import pixel_en_punto
+
+
+def parear_mutuo(t_viirs: pd.Series, t_modis: pd.Series, dt_max_min: float) -> pd.DataFrame:
+    """
+    Pareo 1 a 1 entre pasadas VIIRS y órbitas Aqua: se aceptan solo los pares
+    que son el vecino temporal más cercano el uno del otro (mutual nearest) y
+    con |Δt| <= dt_max. Evita que una misma órbita Aqua se reutilice para dos
+    pasadas VIIRS (observación de la revisión: pareo muchos a uno).
+    """
+    tv = t_viirs.sort_values()
+    tm = t_modis.sort_values()
+    if tm.empty or tv.empty:
+        return pd.DataFrame(columns=["pasada_v", "orbita", "dt_min"])
+    av = tv.to_numpy().astype("datetime64[ns]").astype(np.int64)
+    am = tm.to_numpy().astype("datetime64[ns]").astype(np.int64)
+    # vecino más cercano en cada dirección
+    def nn(a, b):
+        j = np.clip(np.searchsorted(b, a), 1, len(b) - 1)
+        izq, der = b[j - 1], b[j]
+        return np.where(np.abs(a - izq) <= np.abs(a - der), j - 1, j)
+    v2m = nn(av, am) if len(am) > 1 else np.zeros(len(av), int)
+    m2v = nn(am, av) if len(av) > 1 else np.zeros(len(am), int)
+    filas = []
+    for iv, jm in enumerate(v2m):
+        dt = (am[jm] - av[iv]) / 6e10
+        if m2v[jm] == iv and abs(dt) <= dt_max_min:
+            filas.append((tv.index[iv], tm.index[jm], dt))
+    return pd.DataFrame(filas, columns=["pasada_v", "orbita", "dt_min"])
+
+
+def emparejar_cobertura(viirs_px, eventos, modis, granulos, p, lat0, lon0, margen_min=2.0):
+    """
+    Construye Ŷ con observabilidad definida por la cobertura real (CMR).
+    Devuelve (eventos, modis_emparejado, pares, diagnostico).
+    """
+    ev = eventos.copy()
+    for c, v in (("detectado", False), ("observable", False), ("modis_scan_est", np.nan),
+                 ("modis_track_est", np.nan), ("dist_nadir_km", np.nan),
+                 ("orbita", None), ("granulo", None), ("dt_min", np.nan)):
+        ev[c] = v
+    modis = modis.copy()
+    modis["emparejado"] = False
+    modis["orbita"] = None
+
+    gran = COB.orbitas(granulos)
+    t_orb = gran.groupby("orbita").apply(lambda g: g["inicio"].min() + (g["fin"].max() - g["inicio"].min()) / 2)
+    t_pas = viirs_px.groupby("pasada")["t_pasada"].first()
+    pares = parear_mutuo(t_pas, t_orb, p.dt_max_min)
+
+    pos_v = viirs_px.groupby("pasada").indices
+    hdV_max = semidiagonal(viirs_px["scan"], viirs_px["track"]).max()
+    diag = dict(pasadas_viirs=len(t_pas), orbitas_aqua=len(t_orb), pares=len(pares))
+
+    for _, par in pares.iterrows():
+        G = gran[gran["orbita"] == par["orbita"]]
+        ini = G["inicio"].min() - pd.Timedelta(minutes=margen_min)
+        fin = G["fin"].max() + pd.Timedelta(minutes=margen_min)
+        sel_m = (modis["datetime"] >= ini) & (modis["datetime"] <= fin)
+        modis.loc[sel_m, "orbita"] = par["orbita"]
+
+        E = ev[ev["pasada"] == par["pasada_v"]]
+        ev.loc[E.index, "orbita"] = par["orbita"]
+        ev.loc[E.index, "dt_min"] = par["dt_min"]
+
+        # --- 1) Observabilidad: centroide dentro de la huella de algún gránulo
+        for _, g in G.iterrows():
+            libre = ev.loc[E.index, "granulo"].isna().to_numpy()
+            if not libre.any():
+                break
+            idx = E.index[libre]
+            m = COB.dentro(g, ev.loc[idx, "lat"].to_numpy(), ev.loc[idx, "lon"].to_numpy())
+            if m.any():
+                ii = idx[m]
+                ev.loc[ii, "granulo"] = g["granulo"]
+                ev.loc[ii, "observable"] = True
+                sc, tr, d = pixel_en_punto(ev.loc[ii, "lat"].to_numpy(), ev.loc[ii, "lon"].to_numpy(),
+                                           g["lat_c"], g["lon_c"], g["ascendente"])
+                ev.loc[ii, "modis_scan_est"] = sc
+                ev.loc[ii, "modis_track_est"] = tr
+                ev.loc[ii, "dist_nadir_km"] = np.abs(d)
+
+        # --- 2) Detección: solapamiento con detecciones MODIS de esa órbita
+        M = modis[sel_m]
+        if M.empty:
+            continue
+        V = viirs_px.iloc[pos_v[par["pasada_v"]]]
+        arbol = cKDTree(a_plano_local(M["latitude"], M["longitude"], lat0, lon0))
+        hdM_max = semidiagonal(M["scan"], M["track"]).max()
+        r_busq = (p.k * (hdM_max + hdV_max) + p.eps_geo_km) * MARGEN_PROYECCION
+        cands = arbol.query_ball_point(a_plano_local(V["latitude"], V["longitude"], lat0, lon0), r=r_busq)
+        iv = np.repeat(np.arange(len(V)), [len(c) for c in cands])
+        im = np.fromiter((j for c in cands for j in c), dtype=np.int64, count=len(iv))
+        if len(iv):
+            dx, dy = delta_km(V["latitude"].to_numpy()[iv], V["longitude"].to_numpy()[iv],
+                              M["latitude"].to_numpy()[im], M["longitude"].to_numpy()[im])
+            ok = _solapa(dx, dy, M["scan"].to_numpy()[im], M["track"].to_numpy()[im],
+                         V["scan"].to_numpy()[iv], V["track"].to_numpy()[iv], p.regla, p.k, p.eps_geo_km)
+            ev.loc[np.unique(V["evento"].to_numpy()[iv[ok]]), "detectado"] = True
+            modis.loc[M.index[np.unique(im[ok])], "emparejado"] = True
+
+    # Ya NO se fuerza 'observable' para los detectados: se reporta como diagnóstico.
+    det_no_obs = ev["detectado"] & ~ev["observable"]
+    diag.update(eventos=len(ev), observables=int(ev["observable"].sum()),
+                detectados_fuera_de_cobertura=int(det_no_obs.sum()))
+    # Validación de la geometría: scan predicho vs. scan reportado por FIRMS
+    diag.update(validar_geometria(modis, gran))
+    return ev, modis, pares, diag
+
+
+def validar_geometria(modis, gran):
+    """Compara el scan/track predichos por el modelo orbital con los de FIRMS."""
+    M = modis[modis["orbita"].notna()]
+    if M.empty:
+        return {}
+    errs_s, errs_t, dentro_n = [], [], 0
+    for orb, Mo in M.groupby("orbita"):
+        G = gran[gran["orbita"] == orb]
+        asignado = np.zeros(len(Mo), bool)
+        for _, g in G.iterrows():
+            m = COB.dentro(g, Mo["latitude"].to_numpy(), Mo["longitude"].to_numpy()) & ~asignado
+            if m.any():
+                asignado |= m
+                sc, tr, _ = pixel_en_punto(Mo["latitude"].to_numpy()[m], Mo["longitude"].to_numpy()[m],
+                                           g["lat_c"], g["lon_c"], g["ascendente"])
+                errs_s.append(sc - Mo["scan"].to_numpy()[m])
+                errs_t.append(tr - Mo["track"].to_numpy()[m])
+        dentro_n += asignado.sum()
+    es, et = np.concatenate(errs_s) if errs_s else np.array([]), np.concatenate(errs_t) if errs_t else np.array([])
+    return dict(modis_en_orbitas=len(M), modis_dentro_de_huella=int(dentro_n),
+                geom_scan_error_mediano_km=float(np.nanmedian(np.abs(es))) if len(es) else np.nan,
+                geom_scan_sesgo_km=float(np.nanmedian(es)) if len(es) else np.nan,
+                geom_track_error_mediano_km=float(np.nanmedian(np.abs(et))) if len(et) else np.nan)

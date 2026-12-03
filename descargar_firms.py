@@ -51,7 +51,7 @@ def _get(url, intentos=4, espera_s=5):
 
 def _pedir(map_key, fuente, area, ini, n, pausa_s):
     """Pide n días desde ini; cachea el bloque en disco; divide si recibe 400."""
-    cache = DIR_BLOQUES / f"{fuente}_{ini:%Y%m%d}_{n}.csv"
+    cache = DIR_BLOQUES / f"{fuente}_{area.replace(',', '_')}_{ini:%Y%m%d}_{n}.csv"
     if cache.exists():
         print(f"  {fuente} {ini.date()} (+{n} d): ya descargado")
         return [pd.read_csv(cache)]
@@ -92,6 +92,9 @@ def descargar_todo(map_key, forzar=False):
     """Descarga MODIS_SP y VIIRS_SNPP_SP. Salta las fuentes ya completas."""
     C.DIR_DATOS.mkdir(parents=True, exist_ok=True)
     for fuente, ruta in (("MODIS_SP", C.ARCHIVO_MODIS), ("VIIRS_SNPP_SP", C.ARCHIVO_VIIRS)):
+        if forzar and DIR_BLOQUES.exists():
+            for f in DIR_BLOQUES.glob(f"{fuente}_*.csv"):
+                f.unlink()
         if ruta.exists() and not forzar:
             print(f"{fuente}: {ruta.name} ya existe ({sum(1 for _ in open(ruta)) - 1} filas). "
                   "Usa forzar=True para volver a descargar.")
@@ -101,6 +104,21 @@ def descargar_todo(map_key, forzar=False):
         df.to_csv(ruta, index=False)
         print(f"  -> {ruta.name}: {len(df)} filas en total")
     verificar()
+
+
+def descargar_cobertura(forzar=False):
+    """
+    Huellas de los gránulos MYD14 (MODIS Aqua) desde el catálogo CMR de la NASA.
+    Consulta pública: no necesita MAP_KEY ni cuenta Earthdata.
+    """
+    from src import cobertura as COB
+    g = COB.descargar_granulos(C.ARCHIVO_GRANULOS, C.BBOX, C.FECHA_INICIO, C.FECHA_FIN, forzar=forzar)
+    if g["es_rectangulo"].any():
+        print(f"ADVERTENCIA: {int(g['es_rectangulo'].sum())} gránulos solo tienen rectángulo envolvente; "
+              "la cobertura quedaría sobrestimada en esos casos.")
+    print(f"Gránulos MYD14 con huella: {len(g)} | día: {int(g['ascendente'].sum())} | "
+          f"noche: {int((~g['ascendente']).sum())} | {g['inicio'].min()} → {g['fin'].max()}")
+    return g
 
 
 def verificar():

@@ -1,8 +1,12 @@
 """
 Métricas de fairness e inferencia.
 
-TPR_g = P(Ŷ=1 | Y=1, G=g)       (equal opportunity; Y=1 para todo evento VIIRS)
-Δ_EO  = max_g TPR_g − min_g TPR_g
+TPR_g = P(Ŷ=1 | Y=1, G=g)       (igualdad de oportunidad; Y=1 para todo evento VIIRS)
+
+Este módulo da TPR por grupo con IC (bootstrap por días). El contraste
+prerregistrado Q4 − Q1, sus IC por conglomerados y la prueba de permutación
+están en src/inferencia.py. Δ_EO = max − min ya no se usa para inferencia:
+es ≥ 0 por construcción y sesgado hacia arriba (ver revisión, grupo B).
 
 Inferencia con BOOTSTRAP POR BLOQUES (bloque = fecha de pasada). Los eventos
 de un mismo día comparten nubosidad, humo y geometría orbital: no son
@@ -17,13 +21,20 @@ CORTES_SCAN = [0, 1.5, 3.0, np.inf]
 ETIQ_SCAN = ["scan ≤1.5 km (cerca del nadir)", "1.5–3 km", ">3 km (borde de franja)"]
 
 
-def agregar_grupos(ev: pd.DataFrame) -> pd.DataFrame:
+def agregar_grupos(ev: pd.DataFrame, cortes=None) -> pd.DataFrame:
+    """cortes=None: cuartiles de esta cohorte. Con cortes dados (MW) se reutilizan
+    los de la base, para que Q1..Q4 signifiquen lo mismo entre configuraciones."""
     ev = ev.copy()
     obs = ev["observable"]
     ev["grupo_frp"] = pd.Series(pd.NA, index=ev.index, dtype="object")
-    ev.loc[obs, "grupo_frp"] = pd.qcut(
-        ev.loc[obs, "frp_sum"].rank(method="first"), 4, labels=ETIQ_FRP
-    ).astype(str)
+    # Cortes por VALOR (cuantiles de la FRP de los eventos observables). Los
+    # empates quedan en el mismo grupo; antes rank(method="first") los
+    # repartía arbitrariamente entre cuartiles (observación de la revisión).
+    if cortes is None:
+        cortes = np.quantile(ev.loc[obs, "frp_sum"], [.25, .5, .75])
+    ev.loc[obs, "grupo_frp"] = pd.cut(ev.loc[obs, "frp_sum"], [-np.inf, *cortes, np.inf],
+                                      labels=ETIQ_FRP, right=True).astype(str)
+    ev.attrs["cortes_frp"] = [float(c) for c in cortes]
     ev["estrato_scan"] = pd.cut(ev["modis_scan_est"], CORTES_SCAN, labels=ETIQ_SCAN).astype(str)
     return ev
 
@@ -32,7 +43,7 @@ def tpr_bootstrap(ev, col_grupo, n_boot=1000, bloque="fecha", semilla=0):
     """
     Devuelve (tabla_por_grupo, resumen_delta).
     tabla: n, detectados, TPR, IC95 bajo/alto por grupo.
-    resumen: Δ_EO puntual, IC95 y si el IC excluye 0.
+    resumen: tamaño de muestra (n de bloques y de eventos).
     """
     obs = ev.loc[ev["observable"] & ev[col_grupo].notna() & (ev[col_grupo] != "nan")]
     if obs.empty:
@@ -50,7 +61,6 @@ def tpr_bootstrap(ev, col_grupo, n_boot=1000, bloque="fecha", semilla=0):
     s_b, n_b = S[idx].sum(axis=1), N[idx].sum(axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
         tpr_b = np.where(n_b > 0, s_b / n_b, np.nan)
-    delta_b = np.nanmax(tpr_b, axis=1) - np.nanmin(tpr_b, axis=1)
 
     s0, n0 = S.sum(0), N.sum(0)
     tpr0 = s0 / n0
@@ -60,10 +70,7 @@ def tpr_bootstrap(ev, col_grupo, n_boot=1000, bloque="fecha", semilla=0):
         "IC95_bajo": np.nanpercentile(tpr_b, 2.5, axis=0),
         "IC95_alto": np.nanpercentile(tpr_b, 97.5, axis=0),
     })
-    d0 = np.nanmax(tpr0) - np.nanmin(tpr0)
-    lo, hi = np.nanpercentile(delta_b, [2.5, 97.5])
-    resumen = dict(delta_EO=d0, IC95_bajo=lo, IC95_alto=hi, n_bloques=B,
-                   n_eventos=int(n0.sum()))
+    resumen = dict(n_bloques=B, n_eventos=int(n0.sum()))
     return tabla, resumen
 
 

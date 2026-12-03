@@ -1,0 +1,34 @@
+{
+  "cortes_frp_MW": [
+    3.43,
+    7.6,
+    21.49
+  ],
+  "delta_relevancia": 0.1,
+  "tam_celda_grados": 0.5,
+  "primario": {
+    "C": 0.5918614102288597,
+    "C_IC95_bajo": 0.5371024859995688,
+    "C_IC95_alto": 0.6408509723707471,
+    "razon": 17.426101046384506,
+    "monotono": true,
+    "material": true
+  },
+  "intra_estrato": {
+    "C_intra": 0.4983795692711065,
+    "IC95_bajo": 0.44359203303232037,
+    "IC95_alto": 0.550209545275451,
+    "n_estratos": 1334,
+    "eventos_Q1_Q4_usados": 10100,
+    "material": true
+  },
+  "permutacion": {
+    "C_obs": 0.5918614102288597,
+    "nulo_media": 0.27084861682099015,
+    "nulo_p975": 0.2798283482850198,
+    "p_valor": 0.0004997501249375312,
+    "n_perm": 2000,
+    "n_estratos": 5460,
+    "frac_eventos_en_estratos_informativos": 0.9155786350148368
+  }
+}

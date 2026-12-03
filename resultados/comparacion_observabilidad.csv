@@ -1,0 +1,3 @@
+criterio,eventos,observables,excluidos_pct,frp_mediana_incluidos,frp_mediana_excluidos,TPR_global
+proxy (detección MODIS ≤150 km),46487,33615,27.689461569901262,7.85,7.88,0.27437156031533544
+cobertura real (huella MYD14),46487,33700,27.50661475251146,7.6,8.56,0.27367952522255196
