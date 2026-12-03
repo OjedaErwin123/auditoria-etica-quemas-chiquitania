@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "saq-m/esquema_registro.json",
+  "title": "Entrada del registro de auditoría del SAQ-M",
+  "description": "Cada acción sobre una alerta o sobre datos personales genera una entrada. Las entradas se encadenan por hash (hash_prev -> hash). Los datos personales nunca se escriben aquí: solo su token en la bóveda.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "ts", "actor", "rol", "accion", "alerta_id", "detalle", "hash_prev", "hash"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 0},
+    "ts": {"type": "string", "description": "Fecha y hora ISO 8601"},
+    "actor": {"type": "string", "minLength": 1, "description": "Identificador de la persona o proceso"},
+    "rol": {"type": "string", "enum": ["sistema", "coordinador", "verificador", "jefe_legal", "revisor_independiente", "titular", "auditor"]},
+    "accion": {"type": "string", "enum": [
+      "alerta_emitida", "verificacion_asignada", "acceso_catastro", "verificacion_confirmada",
+      "verificacion_descartada", "notificacion_enviada", "apelacion_presentada", "decision_emitida",
+      "apelacion_resuelta", "caso_cerrado", "acceso_denegado", "borrado_por_retencion",
+      "consulta_auditor", "incidente_registrado"]},
+    "alerta_id": {"type": ["string", "null"]},
+    "detalle": {"type": "object", "description": "Datos no personales de la acción (evidencia, motivo, token de bóveda)"},
+    "hash_prev": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

@@ -67,8 +67,31 @@ La disparidad **persiste tras los controles evaluados** (cobertura real, geometr
 | B | IC de Δ_EO = máx − mín no es criterio válido | Contraste prerregistrado Q4−Q1 con cortes fijos, bootstrap día × celda, umbral δ, intra-estrato, permutación, FRP₅₀ con Δt = 0 e IC, 22 configuraciones, Monte Carlo |
 | C | IPW sin diagnósticos | Validación temporal, calibración, pesos, ESS, truncamiento; reencuadrada como diagnóstico retrospectivo |
 | D | Afirmaciones excesivas | Título por FRP, «disparidad técnica de sensibilidad», sin lenguaje causal, Kleinberg/Chouldechova acotados, conteos por etapa, 18.7 % como no correspondencia |
+| E | Controles solo declarados (sin SOP, RACI, logs, DPIA, explicación local) | Prototipo de gobernanza implementado y probado (`gobernanza/`, 15 pruebas): ficha de alerta con incertidumbre, registro encadenado por hash, bóveda con retención, procedimiento con controles C1–C6, mapa de detectabilidad, DPIA, RACI, incidentes y reauditoría con umbrales |
 
-Pendientes de la revisión: artefactos de gobernanza (E), dimensión social parcial (F), reproducibilidad estricta (G), normativa y citas (H) y formato de revista (I).
+Pendientes de la revisión: dimensión social parcial (F), reproducibilidad estricta (G), normativa y citas (H) y formato de revista (I).
+
+## Prototipo de gobernanza (`gobernanza/`)
+
+Implementado y probado, **no validado** con una institución ni con personas afectadas; plazos y roles son propuestas.
+
+| Control | Qué bloquea | Prueba |
+|---|---|---|
+| C1 | Decidir sin verificación de campo con evidencia | `test_C1_*` |
+| C2 | Que quien verificó decida; revisor de apelación no independiente | `test_C2_*` |
+| C3 | Certificar cumplimiento por ausencia de alerta | `test_C3_*` |
+| C4 | Decidir antes del plazo de apelación; apelar fuera de plazo | `test_C4_*` |
+| C5 | Consultar el catastro sin rol o fuera de un caso en verificación | `test_C5_*` |
+| C6 | Conservar datos personales después del plazo | `test_C6_*` |
+
+Además: registro de auditoría encadenado por hash (detecta alteraciones y borrados), ficha de alerta con huella, corroboración VIIRS, FRP₅₀ local con IC 95 % y avisos de uso, mapa de detectabilidad por pasada y ficha de modelo generada desde los resultados. Documentos: [`DPIA.md`](gobernanza/DPIA.md), [`RACI.md`](gobernanza/RACI.md), [`PROCEDIMIENTO.md`](gobernanza/PROCEDIMIENTO.md), [`INCIDENTES_Y_REAUDITORIA.md`](gobernanza/INCIDENTES_Y_REAUDITORIA.md), [`FICHA_MODELO.md`](gobernanza/FICHA_MODELO.md).
+
+```bash
+python -m pytest -q tests
+python ejecutar_gobernanza.py
+```
+
+![Mapa de detectabilidad](figuras/fig7_mapa.png)
 
 ## Correspondencia con la rúbrica
 
@@ -110,6 +133,9 @@ Pendientes de la revisión: artefactos de gobernanza (E), dimensión social parc
 ├── ejecutar_mitigacion.py             ← IPW: validación temporal, calibración, truncamiento
 ├── generar_sinteticos.py              ← datos con sesgo conocido
 ├── validar_instrumento.py             ← validación Monte Carlo (20 réplicas)
+├── gobernanza/                        ← prototipo de gobernanza (código y documentos)
+├── ejecutar_gobernanza.py             ← fichas de alerta, mapa, procedimiento de demostración, ficha de modelo
+├── tests/                             ← pruebas automatizadas de los controles
 ├── resultados/                        ← tablas y gráficos obtenidos con los datos reales
 └── figuras/                           ← figuras del informe
 ```
