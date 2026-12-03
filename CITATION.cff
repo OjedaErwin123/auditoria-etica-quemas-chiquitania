@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "Si usas este código o sus resultados, cítalo así."
+title: "Auditoría ética de un sistema de alerta de quemas basado en MODIS: disparidad de detección por potencia radiativa en la Chiquitanía, 2019"
+authors:
+  - family-names: "Ojeda Justiniano"
+    given-names: "Erwin Alejandro"
+    affiliation: "Universidad Católica Boliviana «San Pablo», Unidad Académica Regional Santa Cruz"
+type: software
+license: MIT
+date-released: "2026-12-03"
+repository-code: "https://github.com/OjedaErwin123/auditoria-etica-quemas-chiquitania"

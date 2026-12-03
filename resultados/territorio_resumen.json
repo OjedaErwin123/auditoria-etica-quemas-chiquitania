@@ -1,0 +1,12 @@
+{
+  "n_eventos": 46487,
+  "n_observables": 33700,
+  "pct_cobertura_asignada": 1.0,
+  "pct_municipio_asignado": 0.95693419665713,
+  "n_municipios": 11,
+  "tpr_municipal_min": 0.2064343163538874,
+  "tpr_municipal_max": 0.40413943355119825,
+  "r_obs_esperada": 0.9462216366708204,
+  "spearman_frp_tpr": 0.9181818181818183,
+  "spearman_p": 6.661451941355563e-05
+}

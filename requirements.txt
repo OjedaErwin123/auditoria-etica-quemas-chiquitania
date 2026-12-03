@@ -1,9 +1,15 @@
-pandas
-numpy
-scipy
-scikit-learn
-matplotlib
-requests
-statsmodels
-jsonschema
-pytest
+# Dependencias directas con rangos probados.
+#  - Desarrollo y pruebas: Python 3.13 con las versiones exactas de requirements-lock.txt
+#  - Ejecución con datos reales: Google Colab (Python 3.12); sus versiones exactas quedan
+#    registradas por entorno.py en resultados/manifiesto_entorno.json
+pandas>=2.0,<4
+numpy>=1.26,<3
+scipy>=1.11,<2
+scikit-learn>=1.3,<2
+matplotlib>=3.8,<4
+requests>=2.31,<3
+statsmodels>=0.14,<0.16
+jsonschema>=4.19,<5
+pytest>=7.4,<10
+rasterio>=1.3,<2
+shapely>=2.0,<3

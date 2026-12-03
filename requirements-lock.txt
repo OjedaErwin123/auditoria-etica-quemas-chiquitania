@@ -1,0 +1,13 @@
+# Versiones exactas del entorno de desarrollo (Python 3.13.18, Linux x86_64), generado con pip freeze
+# y filtrado a las dependencias directas. Instalar con: pip install -r requirements-lock.txt
+jsonschema==4.26.0
+matplotlib==3.11.2
+numpy==2.5.3
+pandas==3.0.5
+pytest==9.1.1
+rasterio==1.5.2
+requests==2.34.2
+scikit-learn==1.9.1
+scipy==1.18.1
+shapely==2.2.0
+statsmodels==0.15.0

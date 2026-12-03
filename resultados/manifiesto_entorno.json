@@ -1,0 +1,62 @@
+{
+  "generado_utc": "2026-12-03T16:20:00+00:00",
+  "python": "3.13.18",
+  "sistema": "Linux 6.18.44-fc-v1157 x86_64",
+  "entorno": "local",
+  "paquetes": {
+    "pandas": "3.0.5",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "matplotlib": "3.11.2",
+    "requests": "2.34.2",
+    "statsmodels": "0.15.0",
+    "jsonschema": "4.26.0",
+    "pytest": "9.1.1",
+    "rasterio": "1.5.2",
+    "shapely": "2.2.0"
+  },
+  "git": {
+    "commit": "06cc14df1ccf153cabd1de10e43ec7699013af2c",
+    "cambios_sin_commit": true
+  },
+  "consulta": {
+    "fuentes_firms": [
+      "MODIS_SP (procesamiento estándar, Terra y Aqua; se usa Aqua)",
+      "VIIRS_SNPP_SP (procesamiento estándar, 375 m)"
+    ],
+    "version_producto": "ver la columna 'version' de cada CSV crudo",
+    "api": "https://firms.modaps.eosdis.nasa.gov/api/area/csv/[MAP_KEY]/[FUENTE]/[BBOX]/[DIAS]/[FECHA]",
+    "cobertura": "NASA CMR, colección MYD14 (huellas de gránulos Aqua)",
+    "bbox": {
+      "lat_min": -19.0,
+      "lat_max": -15.0,
+      "lon_min": -62.5,
+      "lon_max": -58.0
+    },
+    "fecha_inicio": "2019-07-01",
+    "fecha_fin": "2019-10-31"
+  },
+  "datos": [
+    {
+      "archivo": "datos/crudos/modis_2019_Bolivia.csv",
+      "presente": true,
+      "bytes": 3330811,
+      "sha256": "2fb483740ce6bec5c2f13c662298a0a6356c418ba20d3a8adcdac61c1cb35bbd",
+      "modificado_utc": "2026-12-03T05:05:39.941207+00:00",
+      "filas_sin_encabezado": 40641
+    },
+    {
+      "archivo": "datos/crudos/viirs-snpp_2019_Bolivia.csv",
+      "presente": false
+    },
+    {
+      "archivo": "datos/cobertura/MYD14_granulos.json",
+      "presente": true,
+      "bytes": 134273,
+      "sha256": "b58c9b2aa94ecce1ed1588b2f7e6ecaf1155b2360206bef4bfff214dfa355e9e",
+      "modificado_utc": "2026-12-03T05:05:15.163651+00:00"
+    }
+  ],
+  "nota": "Los datos crudos no se versionan en git (datos/ está en .gitignore). Las sumas SHA-256 permiten comprobar que una nueva descarga coincide con la usada. FIRMS reprocesa productos SP con poca frecuencia; si la suma no coincide, comparar conteos de filas antes de comparar resultados."
+}

@@ -21,7 +21,7 @@
 Se audita el **SAQ-M**, un sistema hipotético pero técnicamente realista que emitiría alertas de quema (para inspección, sanción y asignación de brigadas) a partir de las detecciones de fuego activo de **MODIS Aqua** (~1 km). Su sensibilidad se mide **relativa a VIIRS S-NPP** (375 m), que pasa a una hora similar y **no es verdad de campo**.
 
 - **Sí se mide:** una **disparidad técnica de sensibilidad** entre eventos de distinta potencia radiativa (FRP).
-- **No se mide:** falsas alarmas (todos los eventos tienen Y = 1), sensibilidad absoluta, ni disparidad entre **grupos sociales**. Los cuartiles de FRP son niveles físicos de intensidad, no grupos de personas; la relación con tipos de actor (p. ej., pequeños productores) es una hipótesis no evaluada.
+- **No se mide:** falsas alarmas (todos los eventos tienen Y = 1), sensibilidad absoluta, ni disparidad entre **grupos sociales** (solo entre lugares: cobertura del suelo y municipios). Los cuartiles de FRP son niveles físicos de intensidad, no grupos de personas; la relación con tipos de actor (p. ej., pequeños productores) es una hipótesis no evaluada.
 
 ## Datos y conteos
 
@@ -68,8 +68,17 @@ La disparidad **persiste tras los controles evaluados** (cobertura real, geometr
 | C | IPW sin diagnósticos | Validación temporal, calibración, pesos, ESS, truncamiento; reencuadrada como diagnóstico retrospectivo |
 | D | Afirmaciones excesivas | Título por FRP, «disparidad técnica de sensibilidad», sin lenguaje causal, Kleinberg/Chouldechova acotados, conteos por etapa, 18.7 % como no correspondencia |
 | E | Controles solo declarados (sin SOP, RACI, logs, DPIA, explicación local) | Prototipo de gobernanza implementado y probado (`gobernanza/`, 15 pruebas): ficha de alerta con incertidumbre, registro encadenado por hash, bóveda con retención, procedimiento con controles C1–C6, mapa de detectabilidad, DPIA, RACI, incidentes y reauditoría con umbrales |
+| F | Dimensión social ausente | Cruce con cobertura del suelo (ESA WorldCover 2020) y municipios (GADM 4.1): la disparidad persiste en todas las coberturas (C 0.575–0.668) y la detección municipal (20.6 %–40.4 %) se explica casi por completo por la FRP de los fuegos (r = 0.95). Describe lugares, no personas |
 
-Pendientes de la revisión: dimensión social parcial (F), reproducibilidad estricta (G), normativa y citas (H) y formato de revista (I).
+| G | Dependencias sin fijar; sin tests, CI, LICENSE, checksums ni diccionario | Rangos en `requirements.txt` y versiones exactas en `requirements-lock.txt`; `entorno.py` (manifiesto de entorno y SHA-256 de datos crudos y resultados, `--verificar`); 25 pruebas con `pytest` (geometría, eventos, pareo, inferencia, punta a punta sintética, gobernanza); CI en GitHub Actions; `LICENSE` (MIT); `docs/DICCIONARIO_DATOS.md`; `docs/PROCEDENCIA_Y_LICENCIAS.md`; `CITATION.cff` |
+| H | Citas y normativa sin fuente oficial o desactualizadas | Gaceta Oficial para DS 3973 y DS 4333; texto del PL 178/2024-2025 en el portal del Senado y estado a diciembre de 2026; PL 538/2025-2026 (datos personales) en el portal de Diputados; AGETIC con URL y versión; FIRMS separado en API, FAQ, descargo LANCE y avisos de fin de Terra y S-NPP; DOI/URL en todas las referencias académicas; se retiró la atribución a NASA no sustentada; notas sobre `min_samples = 1` y el bloque de un día |
+| I | Formato de Revista 3I | Versión de manuscrito (`informe/Manuscrito_3I_SAQ-M.*`) con título bilingüe, afiliación, ORCID, resumen estructurado y declaraciones; anexos extensos en `informe/Material_suplementario_SAQ-M.*`. Se conserva la versión del curso |
+
+## Dimensión territorial (`ejecutar_territorio.py`)
+
+![Territorio](figuras/fig8_territorio.png)
+
+Los dos municipios con menor detección (San Miguel y San Antonio de Lomerío) se superponen con el territorio indígena de Lomerío. **No** demuestra discriminación contra ese pueblo (sus diferencias respecto de lo esperado por FRP están dentro de los intervalos, y es una inferencia ecológica), pero indica dónde debería empezar la consulta si el sistema se desplegara.
 
 ## Prototipo de gobernanza (`gobernanza/`)
 
@@ -109,9 +118,10 @@ python ejecutar_gobernanza.py
 
 ```
 ├── informe/
-│   ├── Auditoria_etica_SAQ-M.pdf      ← informe final
-│   ├── Auditoria_etica_SAQ-M.docx
-│   └── fuente/                        ← build.js (docx) y figuras.py
+│   ├── Auditoria_etica_SAQ-M.pdf/.docx          ← informe final (versión del curso)
+│   ├── Manuscrito_3I_SAQ-M.pdf/.docx            ← versión en formato Revista 3I
+│   ├── Material_suplementario_SAQ-M.pdf/.docx   ← anexos S1–S7 de la versión 3I
+│   └── fuente/                        ← construir.sh, variantes.py, contenido_*.js y figuras.py
 ├── auditoria_quemas.ipynb             ← notebook ejecutado en Colab (con salidas)
 ├── config.py                          ← decisiones metodológicas, malla y variantes de sensibilidad
 ├── descargar_firms.py                 ← FIRMS (bloques de 5 días) y huellas MYD14 (NASA CMR)
@@ -133,17 +143,23 @@ python ejecutar_gobernanza.py
 ├── ejecutar_mitigacion.py             ← IPW: validación temporal, calibración, truncamiento
 ├── generar_sinteticos.py              ← datos con sesgo conocido
 ├── validar_instrumento.py             ← validación Monte Carlo (20 réplicas)
+├── ejecutar_territorio.py             ← cobertura del suelo y municipios (dimensión territorial)
 ├── gobernanza/                        ← prototipo de gobernanza (código y documentos)
 ├── ejecutar_gobernanza.py             ← fichas de alerta, mapa, procedimiento de demostración, ficha de modelo
-├── tests/                             ← pruebas automatizadas de los controles
-├── resultados/                        ← tablas y gráficos obtenidos con los datos reales
+├── tests/                             ← 25 pruebas: instrumento, punta a punta sintética y gobernanza
+├── entorno.py                         ← manifiesto de entorno y sumas SHA-256 (--verificar)
+├── docs/                              ← diccionario de datos; procedencia y licencias
+├── .github/workflows/pruebas.yml      ← integración continua (pytest + sumas)
+├── requirements.txt / requirements-lock.txt
+├── LICENSE · CITATION.cff
+├── resultados/                        ← tablas, manifiesto_entorno.json y CHECKSUMS.sha256
 └── figuras/                           ← figuras del informe
 ```
 
 ## Cómo reproducir
 
 1. Abrir `auditoria_quemas.ipynb` en Google Colab (o ejecutar localmente con Python ≥ 3.10).
-2. Instalar dependencias: `pip install -r requirements.txt`.
+2. Instalar dependencias: `pip install -r requirements.txt` (rangos probados) o `pip install -r requirements-lock.txt` (versiones exactas del entorno de desarrollo, Python 3.13). Comprobar con `python -m pytest -q` (25 pruebas, ~6 s).
 3. Obtener una MAP_KEY gratuita de FIRMS: <https://firms.modaps.eosdis.nasa.gov/api/map_key/>. El notebook la pide al ejecutar y no la guarda. Las huellas MYD14 se descargan de NASA CMR sin clave.
 4. Ejecutar las celdas en orden o correr los scripts:
 
@@ -155,7 +171,10 @@ python ejecutar_auditoria.py
 python ejecutar_diagnosticos.py
 python ejecutar_mitigacion.py
 python validar_instrumento.py
+python entorno.py --carpeta salidas    # manifiesto de entorno y SHA-256 de lo producido
 ```
+
+Para verificar que las cifras publicadas en `resultados/` y `figuras/` no cambiaron: `python entorno.py --verificar`.
 
 Los datos crudos de FIRMS no se incluyen (~20 MB). `resultados/eventos_base.csv` contiene la tabla de eventos ya procesada, así que los diagnósticos y la corrección IPW pueden correrse sin descargar nada:
 
@@ -184,5 +203,11 @@ python validar_instrumento.py --replicas 20
 
 ## Fuentes de datos
 
-- NASA FIRMS — MODIS Collection 6.1 (MODIS_SP) y VIIRS S-NPP 375 m (VIIRS_SNPP_SP), versión estándar (SP). <https://firms.modaps.eosdis.nasa.gov/>
+Detalle de licencias, atribuciones y avisos de servicio en [`docs/PROCEDENCIA_Y_LICENCIAS.md`](docs/PROCEDENCIA_Y_LICENCIAS.md); columnas en [`docs/DICCIONARIO_DATOS.md`](docs/DICCIONARIO_DATOS.md).
+
+- NASA FIRMS — MODIS Collection 6.1 (MODIS_SP) y VIIRS S-NPP 375 m (VIIRS_SNPP_SP), versión estándar (SP). API de área: <https://firms.modaps.eosdis.nasa.gov/api/area/>. Datos entregados «tal cual» ([descargo LANCE](https://www.earthdata.nasa.gov/data/projects/lance/disclaimer)).
 - NASA CMR — metadatos y huellas de gránulos MYD14 (MODIS/Aqua Thermal Anomalies/Fire 5-Min L2). <https://cmr.earthdata.nasa.gov/>
+
+## Licencia
+
+Código: MIT (`LICENSE`). Informe y figuras: CC BY 4.0. Los datos de terceros conservan sus condiciones (ver `docs/PROCEDENCIA_Y_LICENCIAS.md`).
